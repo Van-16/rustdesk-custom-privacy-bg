@@ -130,12 +130,16 @@ if (-not $Rollback) {
 
     if (-not $existingBg) {
         $defaultBg = @(
+            (Join-Path $ScriptDir 'default_privacy_bg.png'),
+            (Join-Path (Split-Path -Parent $ScriptDir) 'assets\default_privacy_bg.png'),
             (Join-Path $ScriptDir 'default_privacy_bg.jpg'),
             (Join-Path (Split-Path -Parent $ScriptDir) 'assets\default_privacy_bg.jpg')
         ) | Where-Object { Test-Path $_ } | Select-Object -First 1
         if ($defaultBg) {
-            Copy-Item -Force $defaultBg (Join-Path $ConfigDir 'privacy_bg.jpg')
-            Write-Host "[初始化] 已释放默认 2K 壁纸: $ConfigDir\privacy_bg.jpg" -ForegroundColor Cyan
+            $ext = [System.IO.Path]::GetExtension($defaultBg)
+            $dstBg = Join-Path $ConfigDir "privacy_bg$ext"
+            Copy-Item -Force $defaultBg $dstBg
+            Write-Host "[初始化] 已释放默认 2K 黑屏背景: $dstBg" -ForegroundColor Cyan
         }
     }
 

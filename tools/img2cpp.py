@@ -3,7 +3,7 @@
 for embedding as the built-in fallback wallpaper in WindowInjection.dll.
 
 Usage:
-    python tools/img2cpp.py assets/default_privacy_bg.jpg -o src/img.cpp
+    python tools/img2cpp.py assets/default_privacy_bg.png --raw -o src/img.cpp
     python tools/img2cpp.py my_photo.png --max-width 2560 --quality 90 -o src/img.cpp
     python tools/img2cpp.py my_image.png --raw -o src/img.cpp
 """

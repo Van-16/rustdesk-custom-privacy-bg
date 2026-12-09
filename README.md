@@ -7,9 +7,9 @@
 
 **[English](#english) | [中文说明](#中文说明)**
 
-> Replace RustDesk's hardcoded purple 1080p privacy screen with **any custom image** — featuring **zero-restart hot reload**, **native 2K/4K+ clarity**, and **aspect-preserving Cover fullscreen scaling**.
+> Replace RustDesk's hardcoded purple 1080p privacy screen with a **clean 2K black screen out of the box** — or **any custom image** with **zero-restart hot reload**, **native 2K/4K+ clarity**, and **aspect-preserving Cover fullscreen scaling**.
 >
-> 告别官方硬编码的紫色 1080p 隐私画面 —— 支持**随时替换外部图片（热重载无需重启）**、**原生 2K/4K 清晰度**与 **Cover 全屏无黑边铺满**。
+> 告别官方硬编码的紫色 1080p 隐私画面 —— **开箱即用清爽 2K 黑屏保护画面**，并支持**随时替换任意外部图片（热重载无需重启）**、**原生 2K/4K 清晰度**与 **Cover 全屏无黑边铺满**。
 
 ---
 
@@ -33,7 +33,7 @@ When Privacy Mode (Mode 1: `privacy_mode_impl_exclude_from_capture` / `win_topmo
 | Hot reload & file locking | Not supported | Checks file `mtime`/size on each Privacy Mode show; **closes handle immediately (zero file lock)** |
 | Display resolution clarity | Hardcoded `1920×1080` downscale (blurry on 2K/4K) | **Native high-DPI rendering** (up to 8K; pixel-sharp on 2K/4K displays) |
 | Scaling modes | `Contain` only (black bars on mismatched aspect ratios) | **`cover` (fullscreen without black bars, default)** / `contain` / `stretch` |
-| Fallback protection | — | Automatically falls back to built-in 2K dark wallpaper if external file is missing or unreadable |
+| Fallback protection | — | Automatically falls back to built-in 2K black screen (with official RustDesk logo) if external file is missing or unreadable |
 | Runtime dependencies | Requires MSVC runtime DLLs | Statically linked x64; **imports standard Windows system DLLs only** |
 | Multi-monitor & capture exclusion | Supported (synced with upstream `ecd8d6a1`) | Preserves full multi-monitor refresh, display changes & `WDA_EXCLUDEFROMCAPTURE` |
 
@@ -49,7 +49,7 @@ When Privacy Mode (Mode 1: `privacy_mode_impl_exclude_from_capture` / `win_topmo
 
 1. Download `rustdesk-custom-privacy-bg-v*-win-x64.zip` from [Releases](https://github.com/Van-16/rustdesk-custom-privacy-bg/releases/latest) and extract it.
 2. Double-click **`Install-CustomPrivacyBG.bat`** and click **Yes** on the Windows UAC prompt.
-   - The script automatically detects your RustDesk service install directory (default `C:\Program Files\RustDesk\`), backs up the official DLL, deploys the custom `WindowInjection.dll`, and initializes the default 2K wallpaper and config file in `%APPDATA%\RustDesk\config\`.
+   - The script automatically detects your RustDesk service install directory (default `C:\Program Files\RustDesk\`), backs up the official DLL, deploys the custom `WindowInjection.dll`, and initializes the default 2K black screen (`privacy_bg.png`) and config file in `%APPDATA%\RustDesk\config\`.
 3. Enable RustDesk Privacy Mode and enjoy your custom background!
 
 ---
@@ -94,12 +94,12 @@ image=
 
 ---
 
-### Default Built-in 2K Wallpaper Preview
+### Default Built-in 2K Black Screen Preview
 
-Even without any external image file on disk, the DLL embeds this clean 2560×1440 dark minimalist aurora wallpaper as its built-in fallback (source image: [assets/default_privacy_bg.jpg](assets/default_privacy_bg.jpg)):
+Even without any external image file on disk, the DLL embeds this crisp lossless 2560×1440 pure-black protection screen featuring the official RustDesk vector logo and `Nunito` typography as its built-in fallback (source image: [assets/default_privacy_bg.png](assets/default_privacy_bg.png)):
 
 <p align="center">
-  <img src="assets/default_privacy_bg.jpg" alt="Default 2K Dark Minimalist Privacy Wallpaper" width="100%" />
+  <img src="assets/default_privacy_bg.png" alt="Default 2K RustDesk Black Screen Protection Background" width="100%" />
 </p>
 
 ---
@@ -117,7 +117,7 @@ Compile locally using lightweight portable **MinGW-w64 / [w64devkit](https://git
 
 ```powershell
 # (Optional) Bake your own fallback image into src/img.cpp
-python tools/img2cpp.py assets/default_privacy_bg.jpg -o src/img.cpp
+python tools/img2cpp.py assets/default_privacy_bg.png --raw -o src/img.cpp
 
 # Compile standalone x64 WindowInjection.dll with MinGW-w64 g++
 mkdir build
@@ -163,7 +163,7 @@ RustDesk 官方标准版在 Windows 上开启隐私模式（模式 1：`privacy_
 | 热重载与文件占用 | 不支持 | 每次开启隐私模式自动检查文件 `mtime`/大小；**读入内存后立刻释放句柄（不锁文件）** |
 | 分辨率清晰度 | 写死缩放到 `1920×1080`（2K/4K 屏模糊） | **原生高分渲染**（最高支持 8K，2K/4K 屏点对点清晰） |
 | 屏幕缩放模式 | 仅 `Contain`（不同比例留黑边） | 支持 **`cover`（等比裁剪铺满，默认）** / `contain` / `stretch` |
-| 兜底保护 | — | 外部图片缺失或损坏时自动回退至内置 2K 深色壁纸，确保隐私模式永不失效 |
+| 兜底保护 | — | 外部图片缺失或损坏时自动回退至内置 2K 黑屏保护画面（含官方 RustDesk Logo），确保隐私模式永不失效 |
 | 运行依赖 | 依赖 MSVC 运行库 | 静态编译 x64，**仅依赖 Windows 系统自带 DLL**，零额外依赖 |
 | 多显示器 / 防截屏 | 支持（同步官方最新 `ecd8d6a1`） | 完整保留多屏刷新、动态分辨率切换与 `WDA_EXCLUDEFROMCAPTURE` 特性 |
 
@@ -179,7 +179,7 @@ RustDesk 官方标准版在 Windows 上开启隐私模式（模式 1：`privacy_
 
 1. 前往 [Releases](https://github.com/Van-16/rustdesk-custom-privacy-bg/releases/latest) 下载 `rustdesk-custom-privacy-bg-v*-win-x64.zip` 并解压。
 2. 双击运行 **`Install-CustomPrivacyBG.bat`**，在弹出的 Windows UAC 管理员确认框中点击 **是**。
-   - 脚本会自动定位 RustDesk 服务安装目录（默认 `C:\Program Files\RustDesk\`），自动备份官方原版 DLL，部署定制版 `WindowInjection.dll`，并在 `%APPDATA%\RustDesk\config\` 初始化默认 2K 壁纸和配置文件。
+   - 脚本会自动定位 RustDesk 服务安装目录（默认 `C:\Program Files\RustDesk\`），自动备份官方原版 DLL，部署定制版 `WindowInjection.dll`，并在 `%APPDATA%\RustDesk\config\` 初始化默认 2K 黑屏保护图（`privacy_bg.png`）和配置文件。
 3. 开启 RustDesk 隐私模式即可看到新背景！
 
 ---
@@ -224,12 +224,12 @@ image=
 
 ---
 
-### 默认内置 2K 深色壁纸预览
+### 默认内置 2K 黑屏保护画面预览
 
-即使不放任何外部图片文件，DLL 内置的兜底壁纸也会呈现如下 2560×1440 深色极简流光效果（原图见 [assets/default_privacy_bg.jpg](assets/default_privacy_bg.jpg)）：
+即使不放任何外部图片文件，DLL 内置的兜底画面也会呈现如下 2560×1440 无损纯黑保护界面，采用 RustDesk 官方矢量 Logo 与官方 `Nunito` 字体构建（原图见 [assets/default_privacy_bg.png](assets/default_privacy_bg.png)）：
 
 <p align="center">
-  <img src="assets/default_privacy_bg.jpg" alt="默认内置 2K 深色极简壁纸预览" width="100%" />
+  <img src="assets/default_privacy_bg.png" alt="默认内置 2K RustDesk 黑屏保护画面预览" width="100%" />
 </p>
 
 ---
@@ -247,7 +247,7 @@ image=
 
 ```powershell
 # （可选）将自己的图片生成为内置兜底图 src/img.cpp
-python tools/img2cpp.py assets/default_privacy_bg.jpg -o src/img.cpp
+python tools/img2cpp.py assets/default_privacy_bg.png --raw -o src/img.cpp
 
 # 使用 MinGW-w64 g++ 编译零依赖 x64 WindowInjection.dll
 mkdir build

@@ -18,7 +18,7 @@ int main(int argc, char** argv)
 {
     const std::wstring extPath = (argc > 1)
         ? ToWide(argv[1])
-        : L"assets\\default_privacy_bg.jpg";
+        : L"assets\\default_privacy_bg.png";
 
     BitmapLoader loader(true);
     auto r = loader.Initialize(true);

@@ -48,19 +48,29 @@ static bool TestDraw(Gdiplus::Bitmap* src, int w, int h, int mode)
         return false;
     }
 
-    Gdiplus::Color cCorner, cMid;
-    canvas.GetPixel(0, 0, &cCorner);
-    canvas.GetPixel(w / 2, h / 2, &cMid);
-    printf("PASS DrawImage %dx%d mode=%d corner=(%u,%u,%u) mid=(%u,%u,%u)\n",
-        w, h, mode, cCorner.GetR(), cCorner.GetG(), cCorner.GetB(), cMid.GetR(), cMid.GetG(), cMid.GetB());
-    return (cMid.GetR() + cMid.GetG() + cMid.GetB()) > 0;
+    // Scan a grid across the canvas to verify logo/text rendered non-black pixels
+    // (works cleanly for pure-black-background graphics as well as full-frame photos).
+    int maxLum = 0;
+    int nonBlackSamples = 0;
+    for (int gy = 1; gy < 20; ++gy) {
+        for (int gx = 1; gx < 20; ++gx) {
+            Gdiplus::Color c;
+            canvas.GetPixel((w * gx) / 20, (h * gy) / 20, &c);
+            int lum = static_cast<int>(c.GetR()) + static_cast<int>(c.GetG()) + static_cast<int>(c.GetB());
+            if (lum > maxLum) maxLum = lum;
+            if (lum > 10) ++nonBlackSamples;
+        }
+    }
+    printf("PASS DrawImage %dx%d mode=%d nonBlackSamples=%d maxLum=%d\n",
+        w, h, mode, nonBlackSamples, maxLum);
+    return maxLum > 50 && nonBlackSamples > 0;
 }
 
 int main(int argc, char** argv)
 {
     const std::wstring extPath = (argc > 1)
         ? ToWide(argv[1])
-        : L"assets\\default_privacy_bg.jpg";
+        : L"assets\\default_privacy_bg.png";
 
     BitmapLoader loader(true);
     if (loader.Initialize(true) != EBitmapLoader::kOk) return 1;

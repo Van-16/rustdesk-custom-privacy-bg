@@ -57,14 +57,14 @@ jobs:
             tests/test_harness.cpp src/bitmap_loader.cpp src/img.cpp `
             -o build/test_harness.exe `
             -lgdiplus -lwindowscodecs -lole32 -luuid -lgdi32 -luser32
-          ./build/test_harness.exe assets/default_privacy_bg.jpg
+          ./build/test_harness.exe assets/default_privacy_bg.png
 
           g++ -std=c++17 -O2 -Wall -Wextra -Isrc `
             -DUNICODE -D_UNICODE -static -static-libgcc -static-libstdc++ `
             tests/test_render.cpp src/bitmap_loader.cpp src/img.cpp `
             -o build/test_render.exe `
             -lgdiplus -lwindowscodecs -lole32 -luuid -lgdi32 -luser32
-          ./build/test_render.exe assets/default_privacy_bg.jpg
+          ./build/test_render.exe assets/default_privacy_bg.png
 
       - name: Package release archive
         shell: pwsh
@@ -74,7 +74,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
 
           Copy-Item build/WindowInjection.dll "$pkgDir/WindowInjection.dll"
-          Copy-Item assets/default_privacy_bg.jpg "$pkgDir/default_privacy_bg.jpg"
+          Copy-Item assets/default_privacy_bg.png "$pkgDir/default_privacy_bg.png"
           Copy-Item assets/privacy_bg.ini.example "$pkgDir/privacy_bg.ini"
           Copy-Item scripts/Deploy-PrivacyDLL.ps1 "$pkgDir/Deploy-PrivacyDLL.ps1"
           Copy-Item scripts/Install-CustomPrivacyBG.bat "$pkgDir/Install-CustomPrivacyBG.bat"
