@@ -1,0 +1,33 @@
+# Build outputs
+build/
+dist/
+*.exe
+*.dll
+*.o
+*.obj
+*.pdb
+*.lib
+*.exp
+*.zip
+
+# Visual Studio / IDE
+.vs/
+x64/
+x86/
+Debug/
+Release/
+*.user
+*.suo
+*.vcxproj.user
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# OS / temporary files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.bak
+*.log

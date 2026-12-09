@@ -1,0 +1,22 @@
+; RustDesk 自定义隐私模式背景配置 (Custom WindowInjection.dll)
+; RustDesk Custom Privacy Mode Background Configuration
+;
+; 将此文件放到 %APPDATA%\RustDesk\config\privacy_bg.ini
+; 修改本文件或直接替换同目录的 privacy_bg.png/.jpg/.jpeg/.bmp/.webp 后，
+; 下次开启隐私模式会自动热重载生效，无需重启 RustDesk 服务！
+; Place this file at %APPDATA%\RustDesk\config\privacy_bg.ini.
+; Changes take effect automatically on the next Privacy Mode toggle — no service restart required.
+
+[Background]
+; 缩放模式 / Scaling mode:
+;   cover   - 等比裁剪铺满全屏，无黑边不变形（默认推荐 / default, aspect-preserving fullscreen fill）
+;   contain - 等比居中完整显示，边缘深色填充（fit inside screen with dark letterboxing）
+;   stretch - 拉伸铺满全屏（stretch to fill screen）
+mode=cover
+
+; 可选：指定任意绝对路径（或相对路径）的图片文件
+; 留空则自动按优先级查找 privacy_bg.png / .jpg / .jpeg / .bmp / .webp
+; Optional: explicit path to any PNG/JPG/JPEG/BMP/WEBP image.
+; Leave empty to auto-detect privacy_bg.{png,jpg,jpeg,bmp,webp}.
+; image=D:\Wallpapers\my_privacy_bg.png
+image=
