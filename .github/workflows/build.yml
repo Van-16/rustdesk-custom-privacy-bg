@@ -77,8 +77,8 @@ jobs:
           Copy-Item assets/default_privacy_bg.jpg "$pkgDir/default_privacy_bg.jpg"
           Copy-Item assets/privacy_bg.ini.example "$pkgDir/privacy_bg.ini"
           Copy-Item scripts/Deploy-PrivacyDLL.ps1 "$pkgDir/Deploy-PrivacyDLL.ps1"
-          Copy-Item "scripts/一键部署自定义隐私背景.bat" "$pkgDir/一键部署自定义隐私背景.bat"
-          Copy-Item "scripts/还原官方原版背景.bat" "$pkgDir/还原官方原版背景.bat"
+          Copy-Item scripts/Install-CustomPrivacyBG.bat "$pkgDir/Install-CustomPrivacyBG.bat"
+          Copy-Item scripts/Restore-OfficialBG.bat "$pkgDir/Restore-OfficialBG.bat"
           Copy-Item LICENSE "$pkgDir/LICENSE"
           Copy-Item README.md "$pkgDir/README.md"
 

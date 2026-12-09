@@ -48,7 +48,7 @@ When Privacy Mode (Mode 1: `privacy_mode_impl_exclude_from_capture` / `win_topmo
 </p>
 
 1. Download `rustdesk-custom-privacy-bg-v*-win-x64.zip` from [Releases](https://github.com/Van-16/rustdesk-custom-privacy-bg/releases/latest) and extract it.
-2. Run **`Deploy-PrivacyDLL.ps1`** (or double-click **`一键部署自定义隐私背景.bat`**) and click **Yes** on the Windows UAC prompt.
+2. Double-click **`Install-CustomPrivacyBG.bat`** and click **Yes** on the Windows UAC prompt.
    - The script automatically detects your RustDesk service install directory (default `C:\Program Files\RustDesk\`), backs up the official DLL, deploys the custom `WindowInjection.dll`, and initializes the default 2K wallpaper and config file in `%APPDATA%\RustDesk\config\`.
 3. Enable RustDesk Privacy Mode and enjoy your custom background!
 
@@ -106,8 +106,8 @@ Even without any external image file on disk, the DLL embeds this clean 2560×14
 
 ### After RustDesk Auto-Updates / Rolling Back to Official
 
-- **After RustDesk auto-updates**: An official RustDesk update may overwrite `WindowInjection.dll` back to the default purple screen. Simply re-run **`Deploy-PrivacyDLL.ps1`** (or double-click **`一键部署自定义隐私背景.bat`**) to restore it instantly — your existing custom wallpaper and `privacy_bg.ini` will **not** be overwritten.
-- **Roll back to official DLL**: Run `Deploy-PrivacyDLL.ps1 -Rollback` (or double-click **`还原官方原版背景.bat`**) to cleanly restore the automatically backed-up official `WindowInjection.dll`.
+- **After RustDesk auto-updates**: An official RustDesk update may overwrite `WindowInjection.dll` back to the default purple screen. Simply double-click **`Install-CustomPrivacyBG.bat`** again to restore it instantly — your existing custom wallpaper and `privacy_bg.ini` will **not** be overwritten.
+- **Roll back to official DLL**: Double-click **`Restore-OfficialBG.bat`** to cleanly restore the automatically backed-up official `WindowInjection.dll`.
 
 ---
 
@@ -178,7 +178,7 @@ RustDesk 官方标准版在 Windows 上开启隐私模式（模式 1：`privacy_
 </p>
 
 1. 前往 [Releases](https://github.com/Van-16/rustdesk-custom-privacy-bg/releases/latest) 下载 `rustdesk-custom-privacy-bg-v*-win-x64.zip` 并解压。
-2. 双击运行 **`一键部署自定义隐私背景.bat`**（或运行 **`Deploy-PrivacyDLL.ps1`**），在弹出的 Windows UAC 管理员确认框中点击 **是**。
+2. 双击运行 **`Install-CustomPrivacyBG.bat`**，在弹出的 Windows UAC 管理员确认框中点击 **是**。
    - 脚本会自动定位 RustDesk 服务安装目录（默认 `C:\Program Files\RustDesk\`），自动备份官方原版 DLL，部署定制版 `WindowInjection.dll`，并在 `%APPDATA%\RustDesk\config\` 初始化默认 2K 壁纸和配置文件。
 3. 开启 RustDesk 隐私模式即可看到新背景！
 
@@ -236,8 +236,8 @@ image=
 
 ### RustDesk 自动更新后恢复 / 还原官方原版
 
-- **RustDesk 自动更新后**：官方更新可能会把 `WindowInjection.dll` 覆盖回原版紫色背景。只需再双击一次 **`一键部署自定义隐私背景.bat`**（或运行 `Deploy-PrivacyDLL.ps1`）即可秒恢复，**不会覆盖**你已配置的壁纸和 `privacy_bg.ini`。
-- **还原官方原版**：双击 **`还原官方原版背景.bat`**（或运行 `Deploy-PrivacyDLL.ps1 -Rollback`）即可无损还原之前自动备份的官方 `WindowInjection.dll`。
+- **RustDesk 自动更新后**：官方更新可能会把 `WindowInjection.dll` 覆盖回原版紫色背景。只需再次双击 **`Install-CustomPrivacyBG.bat`** 即可秒恢复，**不会覆盖**你已配置的壁纸和 `privacy_bg.ini`。
+- **还原官方原版**：双击 **`Restore-OfficialBG.bat`** 即可无损还原之前自动备份的官方 `WindowInjection.dll`。
 
 ---
 
