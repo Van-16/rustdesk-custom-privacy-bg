@@ -135,6 +135,15 @@ python tests/verify_pe.py build/WindowInjection.dll
 
 ---
 
+### Roadmap / Upcoming Features
+
+Two frequently requested Windows Privacy Mode enhancements are currently in active development and local testing:
+
+- [ ] **Hide host physical mouse cursor during Privacy Mode**: Suppress the local hardware pointer on the host screen via Windows Magnification API (`MagShowSystemCursor`) while keeping full dynamic remote cursor shapes (arrow, I-beam, hand, etc.) intact on the controller side.
+- [ ] **Mute host physical speakers while preserving remote audio**: Automatically mute the host's physical output endpoint during Privacy Mode (for hardware-mute audio endpoints where WASAPI loopback stays active) while keeping remote audio streaming uninterrupted, paired with a crash/termination watchdog to guarantee automatic cursor & audio recovery.
+
+---
+
 ### Credits & License
 
 - Derived from [rustdesk-org/RustDeskTempTopMostWindow](https://github.com/rustdesk-org/RustDeskTempTopMostWindow) (MIT License, Copyright © 2022 fufesou), originally inspired by [ADeltaX/MobileShell](https://github.com/ADeltaX/MobileShell).
@@ -262,6 +271,15 @@ g++ -std=c++17 -O2 -s -Wall -Wextra `
 # 校验 PE x64 架构与系统 DLL 导入表
 python tests/verify_pe.py build/WindowInjection.dll
 ```
+
+---
+
+### 路线图 / 待开发功能预告
+
+以下两项 RustDesk 官方尚未支持的 Windows 隐私模式增强功能正在开发与本机实测中：
+
+- [ ] **隐私模式隐藏被控端物理鼠标指针**：在进入隐私模式时通过 Windows Magnification API（`MagShowSystemCursor`）从系统合成层隐藏被控端物理屏幕上的鼠标指针，同时完整保留控制端的动态远端光标形态（箭头、工字、手型等），互不影响。
+- [ ] **隐私模式被控端扬声器单独静音（控制端仍有声音）**：进入隐私模式时自动静音被控端物理扬声器（针对支持硬件后级静音、WASAPI 环回采集不受影响的播放设备），确保物理侧彻底无声而远端音频不断流，并配套防强杀看门狗，保证异常断开时自动恢复指针与声音。
 
 ---
 
