@@ -28,7 +28,26 @@ def rva_to_off(rva):
     return None
 
 dd_off = pe + 24 + (112 if magic == 0x20B else 96)
+exp_rva, exp_sz = struct.unpack_from("<II", data, dd_off)
 imp_rva, imp_sz = struct.unpack_from("<II", data, dd_off + 8)
+
+# Verify expected watchdog export
+exports = []
+if exp_rva != 0:
+    eo = rva_to_off(exp_rva)
+    num_names = struct.unpack_from("<I", data, eo + 24)[0]
+    names_rva = struct.unpack_from("<I", data, eo + 32)[0]
+    no = rva_to_off(names_rva)
+    for i in range(num_names):
+        nrva = struct.unpack_from("<I", data, no + i * 4)[0]
+        soff = rva_to_off(nrva)
+        end = data.index(b"\0", soff)
+        exports.append(data[soff:end].decode(errors="replace"))
+print("Exported functions:", exports)
+if "PrivacyWatchdogW" not in exports:
+    print("FAIL: Missing required PrivacyWatchdogW export!")
+    sys.exit(1)
+
 io = rva_to_off(imp_rva)
 dlls = []
 while True:
@@ -56,4 +75,4 @@ for d in dlls:
 if bad:
     print("FAIL: Non-system DLL dependencies found:", bad)
     sys.exit(1)
-print("PASS: Only standard Windows system DLLs imported!")
+print("PASS: x64 PE, PrivacyWatchdogW exported, and only standard Windows system DLLs imported!")

@@ -40,11 +40,11 @@ jobs:
             -shared -DUNICODE -D_UNICODE -DWINDOWINJECTION_EXPORTS `
             -static -static-libgcc -static-libstdc++ `
             "-Wl,--subsystem,windows" `
-            src/dllmain.cpp src/bitmap_loader.cpp src/img.cpp `
+            src/dllmain.cpp src/bitmap_loader.cpp src/img.cpp src/privacy_guard.cpp `
             -o build/WindowInjection.dll `
-            -lgdiplus -lwindowscodecs -lole32 -luuid -lshell32 -lgdi32 -luser32
+            -lgdiplus -lwindowscodecs -lole32 -luuid -lshell32 -lgdi32 -luser32 -ladvapi32
 
-      - name: Verify PE architecture and system-only DLL imports
+      - name: Verify PE architecture, exports, and system-only DLL imports
         shell: pwsh
         run: |
           python tests/verify_pe.py build/WindowInjection.dll

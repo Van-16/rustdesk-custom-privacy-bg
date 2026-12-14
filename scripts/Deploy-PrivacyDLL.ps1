@@ -1,27 +1,17 @@
 ﻿param(
     [switch]$Rollback,
+    [switch]$EmergencyRestore,
     [switch]$NoPause
 )
 
 $ErrorActionPreference = 'Stop'
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 
-# Check Administrator privileges; self-elevate via UAC if needed
-$principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
-if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"")
-    if ($Rollback) { $argList += '-Rollback' }
-    if ($NoPause) { $argList += '-NoPause' }
-    $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList $argList -Verb RunAs -PassThru -Wait
-    exit $proc.ExitCode
-}
-
 $ConfigDir = Join-Path $env:APPDATA 'RustDesk\config'
 $StoreDir = Join-Path $env:APPDATA 'RustDesk\custom_privacy'
-New-Item -ItemType Directory -Force -Path $ConfigDir, $StoreDir | Out-Null
-
 $StoredCustomDll = Join-Path $StoreDir 'WindowInjection.custom.dll'
 $OfficialBak = Join-Path $StoreDir 'WindowInjection.official.bak.dll'
+$LocalAppDataDir = Join-Path $env:LOCALAPPDATA 'rustdesk'
 
 # Locate RustDesk installation directory (Registry InstallLocation -> default Program Files)
 $InstallDir = $null
@@ -40,9 +30,7 @@ if (-not $InstallDir -and (Test-Path 'C:\Program Files\RustDesk')) {
     $InstallDir = 'C:\Program Files\RustDesk'
 }
 
-$LocalAppDataDir = Join-Path $env:LOCALAPPDATA 'rustdesk'
-
-# Resolve custom DLL source: prefer WindowInjection.dll next to this script, else stored copy
+# Resolve custom DLL source: prefer WindowInjection.dll next to this script, else stored/installed copy
 $LocalCustomCandidates = @(
     (Join-Path $ScriptDir 'WindowInjection.dll'),
     (Join-Path $ScriptDir 'WindowInjection.custom.dll'),
@@ -50,6 +38,40 @@ $LocalCustomCandidates = @(
     $StoredCustomDll
 )
 $CustomDll = $LocalCustomCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+
+# Emergency restore mode: no Administrator privileges required
+if ($EmergencyRestore) {
+    Write-Host '=== 应急恢复被控端鼠标指针与音量状态 / Emergency Restore Cursor & Audio ===' -ForegroundColor Cyan
+    $wdCandidates = @()
+    if ($InstallDir) { $wdCandidates += (Join-Path $InstallDir 'WindowInjection.dll') }
+    if ($CustomDll) { $wdCandidates += $CustomDll }
+    $wdDll = $wdCandidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+    if (-not $wdDll) {
+        Write-Host '[错误] 未找到定制版 WindowInjection.dll。' -ForegroundColor Red
+        if (-not $NoPause) { Pause }
+        exit 1
+    }
+    $rundll = Join-Path $env:SystemRoot 'System32\rundll32.exe'
+    $p = Start-Process -FilePath $rundll -ArgumentList "`"$wdDll`",PrivacyWatchdog 0" -PassThru -Wait
+    Write-Host "[完成] 已执行恢复指令 (ExitCode=$($p.ExitCode))。" -ForegroundColor Green
+    if (-not $NoPause) {
+        Write-Host ''
+        Pause
+    }
+    exit $p.ExitCode
+}
+
+# Check Administrator privileges; self-elevate via UAC if needed
+$principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+    $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"")
+    if ($Rollback) { $argList += '-Rollback' }
+    if ($NoPause) { $argList += '-NoPause' }
+    $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList $argList -Verb RunAs -PassThru -Wait
+    exit $proc.ExitCode
+}
+
+New-Item -ItemType Directory -Force -Path $ConfigDir, $StoreDir | Out-Null
 
 $SourceDll = if ($Rollback) { $OfficialBak } else { $CustomDll }
 $ActionName = if ($Rollback) { '还原 RustDesk 官方原版 WindowInjection.dll' } else { '部署自定义 RustDesk 隐私模式 WindowInjection.dll' }
@@ -76,7 +98,15 @@ $brokers = Get-Process -Name 'RuntimeBroker_rustdesk' -ErrorAction SilentlyConti
 if ($brokers) {
     Write-Host '检测到正在运行的 RuntimeBroker_rustdesk.exe，正在结束以解除文件占用...' -ForegroundColor Yellow
     $brokers | Stop-Process -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Milliseconds 300
+    Start-Sleep -Milliseconds 400
+}
+
+# Wait briefly if a PrivacyWatchdog rundll32 process is finishing recovery so the DLL unlocks cleanly
+for ($i = 0; $i -lt 15; $i++) {
+    $wd = Get-CimInstance Win32_Process -Filter "Name='rundll32.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -like '*PrivacyWatchdog*' }
+    if (-not $wd) { break }
+    Start-Sleep -Milliseconds 200
 }
 
 $srcHash = (Get-FileHash -Algorithm SHA256 $SourceDll).Hash
@@ -162,7 +192,7 @@ if (-not $Rollback) {
     Write-Host ''
     Write-Host '以后只需把自己的图片命名为 privacy_bg.png / .jpg / .bmp 放到以下目录即可自动生效（无需重启服务）：' -ForegroundColor Cyan
     Write-Host "  $ConfigDir" -ForegroundColor White
-    Write-Host "配置文件（可切换 cover/contain/stretch 或指定任意图片路径）：" -ForegroundColor Cyan
+    Write-Host '配置文件（可配置缩放模式、hide_cursor / mute_host_audio / lock_mute 开关）：' -ForegroundColor Cyan
     Write-Host "  $ConfigDir\privacy_bg.ini" -ForegroundColor White
 }
 if (-not $NoPause) {

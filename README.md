@@ -7,9 +7,9 @@
 
 **[English](#english) | [中文说明](#中文说明)**
 
-> Replace RustDesk's hardcoded purple 1080p privacy screen with a **clean 2K black screen out of the box** — or **any custom image** with **zero-restart hot reload**, **native 2K/4K+ clarity**, and **aspect-preserving Cover fullscreen scaling**.
+> Replace RustDesk's hardcoded purple 1080p privacy screen with a **clean 2K black screen out of the box** (or **any custom image** with zero-restart hot reload & native 2K/4K+ clarity), **hide the host physical mouse cursor** while keeping remote dynamic cursors intact, and **mute host physical speakers** while keeping remote audio streaming uninterrupted.
 >
-> 告别官方硬编码的紫色 1080p 隐私画面 —— **开箱即用清爽 2K 黑屏保护画面**，并支持**随时替换任意外部图片（热重载无需重启）**、**原生 2K/4K 清晰度**与 **Cover 全屏无黑边铺满**。
+> 告别官方硬编码的紫色 1080p 隐私画面 —— **开箱即用清爽 2K 黑屏保护画面**（支持随时热重载替换任意外部图片、原生 2K/4K 清晰度与 Cover 无黑边铺满），并新增**隐藏被控端物理鼠标指针**（不影响控制端动态光标）与**被控端扬声器单独静音**（控制端远控声音保持正常）两大隐私增强特性。
 
 ---
 
@@ -18,7 +18,7 @@
 
 An enhanced drop-in replacement for RustDesk's Windows Privacy Mode **`WindowInjection.dll`**, based on the official [rustdesk-org/RustDeskTempTopMostWindow](https://github.com/rustdesk-org/RustDeskTempTopMostWindow) repository.
 
-When Privacy Mode (Mode 1: `privacy_mode_impl_exclude_from_capture` / `win_topmost_window`) is enabled on Windows, standard RustDesk hardcodes a purple `"Privacy Mode"` PNG inside `WindowInjection.dll`, forces scaling to `1920×1080`, and offers no built-in setting to change the background image. This project solves all of those limitations.
+When Privacy Mode (Mode 1: `privacy_mode_impl_exclude_from_capture` / `win_topmost_window`) is enabled on Windows, standard RustDesk hardcodes a purple `"Privacy Mode"` PNG inside `WindowInjection.dll`, forces scaling to `1920×1080`, leaves the host mouse cursor visibly moving across the privacy screen, and continues playing audio out of the host's physical speakers. This project solves all of those limitations in a single drop-in DLL with zero external helper binaries.
 
 <p align="center">
   <img src="assets/demo_before_after_en.gif" alt="Official Default vs Custom 2K Privacy Mode Background Comparison" width="100%" />
@@ -33,6 +33,9 @@ When Privacy Mode (Mode 1: `privacy_mode_impl_exclude_from_capture` / `win_topmo
 | Hot reload & file locking | Not supported | Checks file `mtime`/size on each Privacy Mode show; **closes handle immediately (zero file lock)** |
 | Display resolution clarity | Hardcoded `1920×1080` downscale (blurry on 2K/4K) | **Native high-DPI rendering** (up to 8K; pixel-sharp on 2K/4K displays) |
 | Scaling modes | `Contain` only (black bars on mismatched aspect ratios) | **`cover` (fullscreen without black bars, default)** / `contain` / `stretch` |
+| Host physical mouse cursor | Remains visible and moves on top of the privacy screen | **Hidden on host screen (`MagShowSystemCursor`)** while controller keeps full dynamic cursors |
+| Host physical speaker audio | Plays simultaneously on host speakers and controller | **Auto-mutes host speakers (`IAudioEndpointVolume`)** while remote audio stays alive, with optional `lock_mute` |
+| Crash / force-kill safety | — | Built-in zero-extra-file `rundll32` watchdog (`PrivacyWatchdogW`) automatically restores cursor & audio on unexpected termination |
 | Fallback protection | — | Automatically falls back to built-in 2K black screen (with official RustDesk logo) if external file is missing or unreadable |
 | Runtime dependencies | Requires MSVC runtime DLLs | Statically linked x64; **imports standard Windows system DLLs only** |
 | Multi-monitor & capture exclusion | Supported (synced with upstream `ecd8d6a1`) | Preserves full multi-monitor refresh, display changes & `WDA_EXCLUDEFROMCAPTURE` |
@@ -50,7 +53,7 @@ When Privacy Mode (Mode 1: `privacy_mode_impl_exclude_from_capture` / `win_topmo
 1. Download `rustdesk-custom-privacy-bg-v*-win-x64.zip` from [Releases](https://github.com/Van-16/rustdesk-custom-privacy-bg/releases/latest) and extract it.
 2. Double-click **`Install-CustomPrivacyBG.bat`** and click **Yes** on the Windows UAC prompt.
    - The script automatically detects your RustDesk service install directory (default `C:\Program Files\RustDesk\`), backs up the official DLL, deploys the custom `WindowInjection.dll`, and initializes the default 2K black screen (`privacy_bg.png`) and config file in `%APPDATA%\RustDesk\config\`.
-3. Enable RustDesk Privacy Mode and enjoy your custom background!
+3. Enable RustDesk Privacy Mode — enjoy your custom 2K black screen, invisible host mouse cursor, and silent host speakers!
 
 ---
 
@@ -64,7 +67,7 @@ When Privacy Mode (Mode 1: `privacy_mode_impl_exclude_from_capture` / `win_topmo
 
 1. Name any image file you like as one of:
    - `privacy_bg.png` / `privacy_bg.jpg` / `privacy_bg.jpeg` / `privacy_bg.bmp` / `privacy_bg.webp`
-2. Place it in any of the following folders (resolved via `SHGetKnownFolderPath` so it works reliably even when launched by the SYSTEM RustDesk service, checked in priority order):
+2. Place it in any of the following folders (resolved via `SHGetKnownFolderPath` + token-based `GetUserProfileDirectoryW` so it works reliably even when RustDesk's SYSTEM service spawns `RuntimeBroker_rustdesk.exe` with `lpEnvironment = NULL`, checked in priority order):
    1. `%APPDATA%\RustDesk\config\` *(**recommended** — user-writable, no admin required, survives updates)*
    2. `%LOCALAPPDATA%\rustdesk\`
    3. The directory containing `WindowInjection.dll` (e.g., `C:\Program Files\RustDesk\`)
@@ -72,9 +75,28 @@ When Privacy Mode (Mode 1: `privacy_mode_impl_exclude_from_capture` / `win_topmo
 
 ---
 
+### Privacy Mode Enhancements: Hide Host Cursor & Mute Host Speakers
+
+Both enhancements are enabled by default and hot-reloaded from `%APPDATA%\RustDesk\config\privacy_bg.ini`:
+
+- **Hide host physical mouse cursor (`hide_cursor=1`)**:
+  - Uses the Windows Magnification API (`MagShowSystemCursor(FALSE)`) to suppress the physical DWM pointer on the host screen without requiring administrator or `UIAccess` privileges.
+  - Because `GetCursorInfo()` and `GetIconInfo()` continue reporting live cursor visibility, coordinates, and dynamic shapes, the **controller side still sees normal real-time cursors** (arrow, I-beam, hand, resize, etc.).
+- **Mute host physical speakers while preserving remote audio (`mute_host_audio=auto`)**:
+  - On audio outputs that support **hardware post-loopback mute** (`ENDPOINT_HARDWARE_SUPPORT_MUTE`, such as standard Realtek/Intel HD Audio laptop speakers and motherboard audio), calling `IAudioEndpointVolume::SetMute(TRUE)` silences the physical speakers while Windows WASAPI Loopback keeps streaming full audio to the RustDesk controller.
+  - In `auto` mode (recommended default), if the active output does **not** report hardware mute support (for example, certain Bluetooth headsets or software-only virtual endpoints where muting would also silence remote loopback), host muting is automatically skipped so remote audio is never cut off. Set `mute_host_audio=force` to always mute, or `off` to disable.
+- **Optional Mute Lock (`lock_mute=1`)**:
+  - By default in Windows, dragging the taskbar volume slider or pressing keyboard volume keys automatically unmutes the device.
+  - With `lock_mute=1` (default), a lightweight `IAudioEndpointVolumeCallback` listener automatically re-asserts mute if the endpoint is unmuted during an active Privacy Mode session, then detaches and restores the exact original mute state the instant Privacy Mode exits. Set `lock_mute=0` if you prefer to allow manual unmuting during Privacy Mode.
+- **Built-in Crash / Force-Kill Watchdog (`PrivacyWatchdogW`)**:
+  - Whenever cursor hiding or host muting is active, the DLL persists state to `%LOCALAPPDATA%\Temp\rustdesk_privacy_guard.ini` and spawns a lightweight sleeping `%SystemRoot%\System32\rundll32.exe "<path>\WindowInjection.dll",PrivacyWatchdog <pid>` watcher.
+  - If `RuntimeBroker_rustdesk.exe` ever crashes or is force-terminated (`TerminateProcess`), the watchdog wakes immediately, restores the host cursor and original audio mute state, and cleans up the guard file.
+
+---
+
 ### Advanced Configuration (`privacy_bg.ini` & Scaling Modes)
 
-Edit `%APPDATA%\RustDesk\config\privacy_bg.ini` (see [assets/privacy_bg.ini.example](assets/privacy_bg.ini.example)) to switch multi-monitor scaling modes or point to an image at any custom path:
+Edit `%APPDATA%\RustDesk\config\privacy_bg.ini` (see [assets/privacy_bg.ini.example](assets/privacy_bg.ini.example)) to configure scaling modes, custom image paths, cursor hiding, host audio mute, and mute lock:
 
 <p align="center">
   <img src="assets/demo_scale_modes_en.gif" alt="Cover, Contain, and Stretch Scaling Modes Comparison" width="100%" />
@@ -90,6 +112,21 @@ mode=cover
 ; Optional: explicit path to any image file (leave empty to auto-detect privacy_bg.*)
 ; image=D:\Wallpapers\my_wallpaper.png
 image=
+
+[Privacy]
+; Hide host physical mouse cursor during Privacy Mode (controller keeps full dynamic cursor)
+; 1 = enabled (default) | 0 = disabled
+hide_cursor=1
+
+; Mute host physical speakers while keeping remote audio streaming alive
+; auto  = mute only if active output supports hardware mute (default, safe for WASAPI loopback)
+; force = always mute the default playback endpoint
+; off   = disabled
+mute_host_audio=auto
+
+; Prevent accidental unmuting (e.g. dragging Windows volume slider) while Privacy Mode is active
+; 1 = enabled (default) | 0 = disabled (allow manual unmuting during Privacy Mode)
+lock_mute=1
 ```
 
 ---
@@ -104,10 +141,18 @@ Even without any external image file on disk, the DLL embeds this crisp lossless
 
 ---
 
-### After RustDesk Auto-Updates / Rolling Back to Official
+### After RustDesk Auto-Updates, Rolling Back, & Emergency Restore
 
 - **After RustDesk auto-updates**: An official RustDesk update may overwrite `WindowInjection.dll` back to the default purple screen. Simply double-click **`Install-CustomPrivacyBG.bat`** again to restore it instantly — your existing custom wallpaper and `privacy_bg.ini` will **not** be overwritten.
 - **Roll back to official DLL**: Double-click **`Restore-OfficialBG.bat`** to cleanly restore the automatically backed-up official `WindowInjection.dll`.
+- **Manual emergency restore (no admin required)**: If you ever need to force-restore cursor visibility and audio mute state manually, run:
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Deploy-PrivacyDLL.ps1 -EmergencyRestore
+  ```
+  or directly via `rundll32`:
+  ```cmd
+  rundll32.exe "C:\Program Files\RustDesk\WindowInjection.dll",PrivacyWatchdog 0
+  ```
 
 ---
 
@@ -125,22 +170,13 @@ g++ -std=c++17 -O2 -s -Wall -Wextra `
   -shared -DUNICODE -D_UNICODE -DWINDOWINJECTION_EXPORTS `
   -static -static-libgcc -static-libstdc++ `
   "-Wl,--subsystem,windows" `
-  src/dllmain.cpp src/bitmap_loader.cpp src/img.cpp `
+  src/dllmain.cpp src/bitmap_loader.cpp src/img.cpp src/privacy_guard.cpp `
   -o build/WindowInjection.dll `
-  -lgdiplus -lwindowscodecs -lole32 -luuid -lshell32 -lgdi32 -luser32
+  -lgdiplus -lwindowscodecs -lole32 -luuid -lshell32 -lgdi32 -luser32 -ladvapi32
 
-# Verify PE x64 architecture and system-only DLL imports
+# Verify PE x64 architecture, PrivacyWatchdogW export, and system-only DLL imports
 python tests/verify_pe.py build/WindowInjection.dll
 ```
-
----
-
-### Roadmap / Upcoming Features
-
-Two frequently requested Windows Privacy Mode enhancements are currently in active development and local testing:
-
-- [ ] **Hide host physical mouse cursor during Privacy Mode**: Suppress the local hardware pointer on the host screen via Windows Magnification API (`MagShowSystemCursor`) while keeping full dynamic remote cursor shapes (arrow, I-beam, hand, etc.) intact on the controller side.
-- [ ] **Mute host physical speakers while preserving remote audio**: Automatically mute the host's physical output endpoint during Privacy Mode (for hardware-mute audio endpoints where WASAPI loopback stays active) while keeping remote audio streaming uninterrupted, paired with a crash/termination watchdog to guarantee automatic cursor & audio recovery.
 
 ---
 
@@ -155,9 +191,9 @@ Two frequently requested Windows Privacy Mode enhancements are currently in acti
 <a id="中文说明"></a>
 ## 中文说明
 
-一个基于官方 [rustdesk-org/RustDeskTempTopMostWindow](https://github.com/rustdesk-org/RustDeskTempTopMostWindow) 改造增强的 **RustDesk Windows 隐私模式自定义背景 DLL（`WindowInjection.dll`）**。
+一个基于官方 [rustdesk-org/RustDeskTempTopMostWindow](https://github.com/rustdesk-org/RustDeskTempTopMostWindow) 改造增强的 **RustDesk Windows 隐私模式增强版 DLL（`WindowInjection.dll`）**。
 
-RustDesk 官方标准版在 Windows 上开启隐私模式（模式 1：`privacy_mode_impl_exclude_from_capture` / `win_topmost_window`）时，会将一张紫色 `"Privacy Mode"` 提示图硬编码在 `WindowInjection.dll` 中，并写死按 `1920×1080` 缩放，无法在设置里直接换图。本项目彻底解决了这些问题。
+RustDesk 官方标准版在 Windows 上开启隐私模式（模式 1：`privacy_mode_impl_exclude_from_capture` / `win_topmost_window`）时，会将一张紫色 `"Privacy Mode"` 提示图硬编码在 `WindowInjection.dll` 中、写死按 `1920×1080` 缩放，并且被控端依然能看到鼠标指针移动、被控端扬声器也会同步发声。本项目通过单个零依赖替换 DLL 一站式解决了上述全部痛点。
 
 <p align="center">
   <img src="assets/demo_before_after_zh.gif" alt="官方原版与定制版 2K 隐私背景效果对比" width="100%" />
@@ -172,6 +208,9 @@ RustDesk 官方标准版在 Windows 上开启隐私模式（模式 1：`privacy_
 | 热重载与文件占用 | 不支持 | 每次开启隐私模式自动检查文件 `mtime`/大小；**读入内存后立刻释放句柄（不锁文件）** |
 | 分辨率清晰度 | 写死缩放到 `1920×1080`（2K/4K 屏模糊） | **原生高分渲染**（最高支持 8K，2K/4K 屏点对点清晰） |
 | 屏幕缩放模式 | 仅 `Contain`（不同比例留黑边） | 支持 **`cover`（等比裁剪铺满，默认）** / `contain` / `stretch` |
+| 被控端鼠标指针 | 仍会显示在隐私画面上并随远控同步移动 | **自动隐藏被控端物理指针（`MagShowSystemCursor`）**，控制端动态光标完全不受影响 |
+| 被控端扬声器声音 | 远控播放声音时被控端与控制端同时外放 | **自动静音被控端物理扬声器（`IAudioEndpointVolume`）**，控制端声音正常播放，支持可选静音锁 `lock_mute` |
+| 崩溃 / 强杀防卡死 | — | 内置零额外文件的 `rundll32` 看门狗（`PrivacyWatchdogW`），异常终止时毫秒级自动恢复光标与音量 |
 | 兜底保护 | — | 外部图片缺失或损坏时自动回退至内置 2K 黑屏保护画面（含官方 RustDesk Logo），确保隐私模式永不失效 |
 | 运行依赖 | 依赖 MSVC 运行库 | 静态编译 x64，**仅依赖 Windows 系统自带 DLL**，零额外依赖 |
 | 多显示器 / 防截屏 | 支持（同步官方最新 `ecd8d6a1`） | 完整保留多屏刷新、动态分辨率切换与 `WDA_EXCLUDEFROMCAPTURE` 特性 |
@@ -189,7 +228,7 @@ RustDesk 官方标准版在 Windows 上开启隐私模式（模式 1：`privacy_
 1. 前往 [Releases](https://github.com/Van-16/rustdesk-custom-privacy-bg/releases/latest) 下载 `rustdesk-custom-privacy-bg-v*-win-x64.zip` 并解压。
 2. 双击运行 **`Install-CustomPrivacyBG.bat`**，在弹出的 Windows UAC 管理员确认框中点击 **是**。
    - 脚本会自动定位 RustDesk 服务安装目录（默认 `C:\Program Files\RustDesk\`），自动备份官方原版 DLL，部署定制版 `WindowInjection.dll`，并在 `%APPDATA%\RustDesk\config\` 初始化默认 2K 黑屏保护图（`privacy_bg.png`）和配置文件。
-3. 开启 RustDesk 隐私模式即可看到新背景！
+3. 开启 RustDesk 隐私模式，即可体验清爽 2K 黑屏保护、被控端隐形光标与被控端单独静音！
 
 ---
 
@@ -203,7 +242,7 @@ RustDesk 官方标准版在 Windows 上开启隐私模式（模式 1：`privacy_
 
 1. 将你喜欢的任意图片重命名为以下文件名之一：
    - `privacy_bg.png` / `privacy_bg.jpg` / `privacy_bg.jpeg` / `privacy_bg.bmp` / `privacy_bg.webp`
-2. 放到以下任意目录（底层通过 `SHGetKnownFolderPath` 获取用户路径，即使由 SYSTEM 服务拉起也能精准定位；按优先级从高到低查找）：
+2. 放到以下任意目录（底层结合 `SHGetKnownFolderPath` 与基于用户 Token SID 的 `GetUserProfileDirectoryW` 解析路径，即使由 SYSTEM 服务以 `lpEnvironment = NULL` 拉起 `RuntimeBroker_rustdesk.exe` 也能精准读取；按优先级从高到低查找）：
    1. `%APPDATA%\RustDesk\config\`（**推荐**，用户级目录，无需管理员权限且更新不丢失）
    2. `%LOCALAPPDATA%\rustdesk\`
    3. `WindowInjection.dll` 所在目录（如 `C:\Program Files\RustDesk\`）
@@ -211,9 +250,28 @@ RustDesk 官方标准版在 Windows 上开启隐私模式（模式 1：`privacy_
 
 ---
 
-### 高级配置：`privacy_bg.ini` 与三种缩放模式
+### 隐私增强特性：隐藏被控端鼠标与被控端单独静音
 
-编辑 `%APPDATA%\RustDesk\config\privacy_bg.ini`（可参考 [assets/privacy_bg.ini.example](assets/privacy_bg.ini.example)），即可自由切换多屏缩放策略或指定任意外部图片路径：
+以下两项增强特性默认开启，均可在 `%APPDATA%\RustDesk\config\privacy_bg.ini` 中热重载开关：
+
+- **隐藏被控端物理鼠标指针（`hide_cursor=1`）**：
+  - 调用 Windows Magnification API（`MagShowSystemCursor(FALSE)`）从系统合成层隐藏被控端物理屏幕的鼠标指针，无需管理员或 `UIAccess` 权限。
+  - 由于 `GetCursorInfo()` 与 `GetIconInfo()` 仍正常返回可见状态、实时坐标和动态光标形态，**控制端依然能流畅看到完整的动态远端光标**（箭头、工字光标、手型、缩放箭头等）。
+- **被控端物理扬声器单独静音（`mute_host_audio=auto`）**：
+  - 对于支持**硬件后级静音**（`ENDPOINT_HARDWARE_SUPPORT_MUTE`，如常见 Realtek / Intel 高清晰度音频笔记本扬声器与主板声卡）的输出设备，调用 `IAudioEndpointVolume::SetMute(TRUE)` 只静音物理功放输出，Windows WASAPI 环回采集不受影响，**控制端仍可正常听到完整声音**。
+  - 默认的 `auto` 模式会自动检测硬件静音能力：如果当前输出设备为纯软件静音设备（例如部分蓝牙耳机或虚拟声卡，静音会连带切断远端环回音频），会自动跳过静音以避免远端无声；如需强制静音可设为 `force`，关闭可设为 `off`。
+- **可选防误触静音锁（`lock_mute=1`）**：
+  - Windows 默认在拖动任务栏音量条或按键盘音量键时会自动解除静音。
+  - 开启 `lock_mute=1`（默认）后，通过轻量级的 `IAudioEndpointVolumeCallback` 回调监听，隐私模式期间即便误拖音量滑块也会自动重新静音；退出隐私模式瞬间立刻解绑回调并还原至隐私模式前的原始静音状态。若希望隐私期间允许手动解除静音，可改为 `lock_mute=0`。
+- **内置崩溃 / 强杀看门狗（`PrivacyWatchdogW`）**：
+  - 只要启用了隐藏光标或被控端静音，DLL 会先将原始状态写入 `%LOCALAPPDATA%\Temp\rustdesk_privacy_guard.ini`，并拉起零额外文件的休眠看门狗进程 `%SystemRoot%\System32\rundll32.exe "<路径>\WindowInjection.dll",PrivacyWatchdog <pid>`。
+  - 即使 `RuntimeBroker_rustdesk.exe` 异常崩溃或被强杀（`TerminateProcess`），看门狗也会立刻唤醒，自动恢复被控端光标与原始音量状态并清理状态文件。
+
+---
+
+### 高级配置：`privacy_bg.ini` 与功能开关
+
+编辑 `%APPDATA%\RustDesk\config\privacy_bg.ini`（可参考 [assets/privacy_bg.ini.example](assets/privacy_bg.ini.example)），即可自由切换多屏缩放策略、指定外部图片路径或调整隐私增强选项：
 
 <p align="center">
   <img src="assets/demo_scale_modes_zh.gif" alt="cover / contain / stretch 三种缩放模式效果对比" width="100%" />
@@ -229,6 +287,21 @@ mode=cover
 ; 可选：直接指定任意绝对路径图片（留空则自动查找 privacy_bg.*）
 ; image=D:\Wallpapers\my_wallpaper.png
 image=
+
+[Privacy]
+; 隐私模式期间隐藏被控端物理鼠标指针（不影响控制端动态光标）
+; 1 = 开启（默认） | 0 = 关闭
+hide_cursor=1
+
+; 隐私模式期间单独静音被控端物理扬声器（控制端声音保持正常）
+; auto  = 仅在当前播放设备支持硬件后级静音时自动静音（默认推荐，避免误静音软件静音设备的远端声流）
+; force = 强制静音当前默认播放设备
+; off   = 关闭
+mute_host_audio=auto
+
+; 防误触静音锁：防止隐私模式期间误拖被控端音量条或误触音量键导致解除静音
+; 1 = 开启（默认） | 0 = 关闭（允许隐私期间手动解除静音）
+lock_mute=1
 ```
 
 ---
@@ -243,10 +316,18 @@ image=
 
 ---
 
-### RustDesk 自动更新后恢复 / 还原官方原版
+### RustDesk 自动更新后恢复、还原官方原版与应急恢复
 
 - **RustDesk 自动更新后**：官方更新可能会把 `WindowInjection.dll` 覆盖回原版紫色背景。只需再次双击 **`Install-CustomPrivacyBG.bat`** 即可秒恢复，**不会覆盖**你已配置的壁纸和 `privacy_bg.ini`。
 - **还原官方原版**：双击 **`Restore-OfficialBG.bat`** 即可无损还原之前自动备份的官方 `WindowInjection.dll`。
+- **手动应急恢复（无需管理员权限）**：若极端情况下需要手动强制恢复鼠标指针和声音状态，可执行：
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Deploy-PrivacyDLL.ps1 -EmergencyRestore
+  ```
+  或直接运行：
+  ```cmd
+  rundll32.exe "C:\Program Files\RustDesk\WindowInjection.dll",PrivacyWatchdog 0
+  ```
 
 ---
 
@@ -264,22 +345,13 @@ g++ -std=c++17 -O2 -s -Wall -Wextra `
   -shared -DUNICODE -D_UNICODE -DWINDOWINJECTION_EXPORTS `
   -static -static-libgcc -static-libstdc++ `
   "-Wl,--subsystem,windows" `
-  src/dllmain.cpp src/bitmap_loader.cpp src/img.cpp `
+  src/dllmain.cpp src/bitmap_loader.cpp src/img.cpp src/privacy_guard.cpp `
   -o build/WindowInjection.dll `
-  -lgdiplus -lwindowscodecs -lole32 -luuid -lshell32 -lgdi32 -luser32
+  -lgdiplus -lwindowscodecs -lole32 -luuid -lshell32 -lgdi32 -luser32 -ladvapi32
 
-# 校验 PE x64 架构与系统 DLL 导入表
+# 校验 PE x64 架构、PrivacyWatchdogW 导出表与系统 DLL 导入表
 python tests/verify_pe.py build/WindowInjection.dll
 ```
-
----
-
-### 路线图 / 待开发功能预告
-
-以下两项 RustDesk 官方尚未支持的 Windows 隐私模式增强功能正在开发与本机实测中：
-
-- [ ] **隐私模式隐藏被控端物理鼠标指针**：在进入隐私模式时通过 Windows Magnification API（`MagShowSystemCursor`）从系统合成层隐藏被控端物理屏幕上的鼠标指针，同时完整保留控制端的动态远端光标形态（箭头、工字、手型等），互不影响。
-- [ ] **隐私模式被控端扬声器单独静音（控制端仍有声音）**：进入隐私模式时自动静音被控端物理扬声器（针对支持硬件后级静音、WASAPI 环回采集不受影响的播放设备），确保物理侧彻底无声而远端音频不断流，并配套防强杀看门狗，保证异常断开时自动恢复指针与声音。
 
 ---
 

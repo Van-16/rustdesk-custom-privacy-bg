@@ -1,5 +1,5 @@
-; RustDesk 自定义隐私模式背景配置 (Custom WindowInjection.dll)
-; RustDesk Custom Privacy Mode Background Configuration
+; RustDesk 自定义隐私模式配置 (Custom WindowInjection.dll)
+; RustDesk Custom Privacy Mode Configuration
 ;
 ; 将此文件放到 %APPDATA%\RustDesk\config\privacy_bg.ini
 ; 修改本文件或直接替换同目录的 privacy_bg.png/.jpg/.jpeg/.bmp/.webp 后，
@@ -20,3 +20,25 @@ mode=cover
 ; Leave empty to auto-detect privacy_bg.{png,jpg,jpeg,bmp,webp}.
 ; image=D:\Wallpapers\my_privacy_bg.png
 image=
+
+[Privacy]
+; 隐私模式期间隐藏被控端物理鼠标指针（不影响控制端动态光标）
+; Hide host physical mouse cursor during Privacy Mode (controller keeps full dynamic cursor):
+;   1 = 开启（默认 / enabled, default）
+;   0 = 关闭（disabled）
+hide_cursor=1
+
+; 隐私模式期间单独静音被控端物理扬声器（控制端远控音频保持正常播放）
+; Mute host physical speakers during Privacy Mode while preserving remote audio streaming:
+;   auto  = 仅在当前播放设备支持硬件后级静音时自动静音（默认推荐，避免误静音软件静音设备的远端环回音频）
+;           automatically mute only when active endpoint supports hardware mute (default, safe for WASAPI loopback)
+;   force = 强制静音当前默认播放设备（always mute default playback endpoint）
+;   off   = 关闭（disabled）
+mute_host_audio=auto
+
+; 隐私模式静音锁：防止隐私期间误拖被控端 Windows 音量条或误触音量键导致意外解除静音
+; Mute lock: prevent accidental unmuting (e.g. dragging Windows volume slider or pressing volume keys) during Privacy Mode:
+;   1 = 开启（默认，仅在 mute_host_audio 生效时启用，退出隐私模式后自动解除并还原原状态）
+;       enabled (default; active only while host is muted by Privacy Mode, auto-released on exit)
+;   0 = 关闭（允许在隐私模式期间手动解除静音 / allow manual unmuting during Privacy Mode）
+lock_mute=1

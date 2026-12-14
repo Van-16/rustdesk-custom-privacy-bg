@@ -2,26 +2,28 @@
 // Based on rustdesk-org/RustDeskTempTopMostWindow (commit ecd8d6a1)
 // Enhancements:
 //   - Dynamic external image loading (PNG/JPG/JPEG/BMP/WEBP) with zero file locking
-//   - Auto-reload on privacy mode show (no restart or recompilation needed to change wallpaper)
-//   - Optional privacy_bg.ini configuration (custom image path & cover/contain/stretch mode)
-//   - Native 2K/4K resolution rendering (removes hardcoded 1920x1080 downscale)
-//   - High-quality Cover (default), Contain, and Stretch scaling modes
-//   - Embedded custom fallback wallpaper if no external image is present
+//   - Auto-reload on privacy mode show (no restart or recompilation needed)
+//   - Native 2K/4K+ resolution rendering with Cover / Contain / Stretch scaling
+//   - Token-based user profile lookup (GetUserProfileDirectoryW) for SYSTEM service compatibility
+//   - Hide host physical mouse cursor via MagShowSystemCursor (controller keeps full dynamic cursor)
+//   - Hardware post-loopback host speaker mute with optional lock_mute protection
+//   - Zero-extra-file rundll32 Watchdog (PrivacyWatchdogW) for crash/TerminateProcess recovery
 
 #include "pch.h"
 
 #include <algorithm>
 #include <cwctype>
+#include <knownfolders.h>
 #include <memory>
 #include <shlobj.h>
-#include <knownfolders.h>
 #include <stdio.h>
 #include <string>
 #include <tchar.h>
 #include <vector>
 
-#include "./img.h"
 #include "./bitmap_loader.h"
+#include "./img.h"
+#include "./privacy_guard.h"
 
 #ifndef WDA_EXCLUDEFROMCAPTURE
 #define WDA_EXCLUDEFROMCAPTURE 0x00000011
@@ -69,6 +71,7 @@ constexpr UINT WM_RUSTDESK_REFRESH_WINDOWS = WM_APP + 1;
 constexpr UINT WM_RUSTDESK_SHUTDOWN_WINDOWS = WM_APP + 2;
 constexpr UINT WM_RUSTDESK_SHOW_WINDOWS = WM_APP + 3;
 constexpr UINT WM_RUSTDESK_HIDE_WINDOWS = WM_APP + 4;
+constexpr UINT WM_RUSTDESK_REASSERT_MUTE = WM_APP + 100;
 
 typedef enum tagDWMWINDOWATTRIBUTE_LOCAL {
 	DWMWA_LOCAL_EXCLUDED_FROM_PEEK = 12,
@@ -97,7 +100,7 @@ struct FileStamp
 	}
 };
 
-// Window handles and image state are owned by the privacy window thread.
+// Window handles, image state, and privacy guard are owned by the privacy window thread.
 std::vector<HWND> g_hwnds;
 ATOM g_privacy_window_atom = 0;
 HMODULE g_module = nullptr;
@@ -111,6 +114,7 @@ bool g_show_windows_after_refresh = false;
 bool g_privacy_windows_visible = false;
 
 ScaleMode g_scale_mode = ScaleMode::kCover;
+PrivacyFeaturesConfig g_privacy_cfg;
 std::wstring g_loaded_image_path;
 FileStamp g_loaded_image_stamp;
 bool g_loaded_from_memory = false;
@@ -120,6 +124,7 @@ BitmapLoader g_bitmapLoader(false);
 #else
 BitmapLoader g_bitmapLoader(true);
 #endif
+PrivacyGuard g_privacyGuard;
 
 VOID OnPaintGdiPlus(HWND hwnd, HDC hdc);
 BOOL IsWindowsVersionOrGreater(DWORD os_major, DWORD os_minor, DWORD build_number, WORD sp_major, WORD sp_minor);
@@ -159,6 +164,17 @@ namespace
 	{
 		std::transform(s.begin(), s.end(), s.begin(), [](wchar_t c) { return static_cast<wchar_t>(towlower(c)); });
 		return s;
+	}
+
+	bool IsRunningUnderRundll32()
+	{
+		wchar_t exePath[MAX_PATH * 2] = { 0 };
+		DWORD len = GetModuleFileNameW(nullptr, exePath, static_cast<DWORD>(sizeof(exePath) / sizeof(exePath[0])));
+		if (len == 0 || len >= sizeof(exePath) / sizeof(exePath[0])) return false;
+		std::wstring full(exePath, len);
+		size_t slash = full.find_last_of(L"\\/");
+		std::wstring base = (slash == std::wstring::npos) ? full : full.substr(slash + 1);
+		return ToLowerCopy(base) == L"rundll32.exe";
 	}
 
 	bool QueryFileStamp(const std::wstring& path, FileStamp& outStamp)
@@ -231,27 +247,46 @@ namespace
 		return false;
 	}
 
+	void AppendUniqueDir(std::vector<std::wstring>& dirs, const std::wstring& dir)
+	{
+		if (dir.empty()) return;
+		const std::wstring lower = ToLowerCopy(dir);
+		for (const auto& existing : dirs)
+		{
+			if (ToLowerCopy(existing) == lower) return;
+		}
+		dirs.push_back(dir);
+	}
+
 	std::vector<std::wstring> GetSearchDirectories()
 	{
 		std::vector<std::wstring> dirs;
+		const std::wstring profile = PrivacyGuard::GetCurrentUserProfileDir();
 
+		// Priority 1: %APPDATA%\RustDesk\config (honors folder redirection + SYSTEM-service lpEnvironment=NULL)
 		const std::wstring roaming = GetKnownFolderDir(FOLDERID_RoamingAppData);
-		if (!roaming.empty())
+		if (PrivacyGuard::IsValidUserFolder(roaming))
 		{
-			dirs.push_back(JoinPath(roaming, L"RustDesk\\config"));
+			AppendUniqueDir(dirs, JoinPath(roaming, L"RustDesk\\config"));
+		}
+		if (!profile.empty())
+		{
+			AppendUniqueDir(dirs, JoinPath(profile, L"AppData\\Roaming\\RustDesk\\config"));
 		}
 
+		// Priority 2: %LOCALAPPDATA%\rustdesk
 		const std::wstring local = GetKnownFolderDir(FOLDERID_LocalAppData);
-		if (!local.empty())
+		if (PrivacyGuard::IsValidUserFolder(local))
 		{
-			dirs.push_back(JoinPath(local, L"rustdesk"));
+			AppendUniqueDir(dirs, JoinPath(local, L"rustdesk"));
+		}
+		if (!profile.empty())
+		{
+			AppendUniqueDir(dirs, JoinPath(profile, L"AppData\\Local\\rustdesk"));
 		}
 
-		const std::wstring modDir = GetModuleDirectory(g_module);
-		if (!modDir.empty())
-		{
-			dirs.push_back(modDir);
-		}
+		// Priority 3: directory containing WindowInjection.dll
+		AppendUniqueDir(dirs, GetModuleDirectory(g_module));
 
 		return dirs;
 	}
@@ -259,22 +294,37 @@ namespace
 	ScaleMode ParseScaleMode(const std::wstring& text)
 	{
 		const std::wstring lower = ToLowerCopy(TrimWhitespace(text));
-		if (lower == L"contain" || lower == L"fit")
-		{
-			return ScaleMode::kContain;
-		}
-		if (lower == L"stretch" || lower == L"fill")
-		{
-			return ScaleMode::kStretch;
-		}
+		if (lower == L"contain" || lower == L"fit") return ScaleMode::kContain;
+		if (lower == L"stretch" || lower == L"fill") return ScaleMode::kStretch;
 		return ScaleMode::kCover;
 	}
 
-	void ResolveDesiredBackground(std::wstring& outImagePath, FileStamp& outStamp, ScaleMode& outMode)
+	bool ParseBoolSetting(const std::wstring& text, bool defaultVal)
+	{
+		const std::wstring lower = ToLowerCopy(TrimWhitespace(text));
+		if (lower == L"0" || lower == L"false" || lower == L"off" || lower == L"no") return false;
+		if (lower == L"1" || lower == L"true" || lower == L"on" || lower == L"yes") return true;
+		return defaultVal;
+	}
+
+	AudioMuteMode ParseAudioMuteMode(const std::wstring& text)
+	{
+		const std::wstring lower = ToLowerCopy(TrimWhitespace(text));
+		if (lower == L"0" || lower == L"false" || lower == L"off" || lower == L"no") return AudioMuteMode::kOff;
+		if (lower == L"force" || lower == L"always") return AudioMuteMode::kForce;
+		return AudioMuteMode::kAuto;
+	}
+
+	void ResolveDesiredConfig(
+		std::wstring& outImagePath,
+		FileStamp& outStamp,
+		ScaleMode& outMode,
+		PrivacyFeaturesConfig& outPrivacyCfg)
 	{
 		outImagePath.clear();
 		outStamp = FileStamp{};
 		outMode = ScaleMode::kCover;
+		outPrivacyCfg = PrivacyFeaturesConfig{};
 
 		const auto dirs = GetSearchDirectories();
 
@@ -291,6 +341,18 @@ namespace
 			wchar_t modeBuf[64] = { 0 };
 			GetPrivateProfileStringW(L"Background", L"mode", L"cover", modeBuf, 64, iniPath.c_str());
 			outMode = ParseScaleMode(modeBuf);
+
+			wchar_t hideBuf[32] = { 0 };
+			GetPrivateProfileStringW(L"Privacy", L"hide_cursor", L"1", hideBuf, 32, iniPath.c_str());
+			outPrivacyCfg.hideCursor = ParseBoolSetting(hideBuf, true);
+
+			wchar_t muteBuf[32] = { 0 };
+			GetPrivateProfileStringW(L"Privacy", L"mute_host_audio", L"auto", muteBuf, 32, iniPath.c_str());
+			outPrivacyCfg.muteHostAudio = ParseAudioMuteMode(muteBuf);
+
+			wchar_t lockMuteBuf[32] = { 0 };
+			GetPrivateProfileStringW(L"Privacy", L"lock_mute", L"1", lockMuteBuf, 32, iniPath.c_str());
+			outPrivacyCfg.lockMute = ParseBoolSetting(lockMuteBuf, true);
 
 			wchar_t imgBuf[1024] = { 0 };
 			GetPrivateProfileStringW(L"Background", L"image", L"", imgBuf, 1024, iniPath.c_str());
@@ -309,7 +371,6 @@ namespace
 					return;
 				}
 			}
-			// INI found and parsed (even if image= wasn't set, keep its mode setting)
 			break;
 		}
 
@@ -372,7 +433,10 @@ bool ReloadBackgroundIfNeeded(bool forceInvalidate)
 	std::wstring desiredPath;
 	FileStamp desiredStamp;
 	ScaleMode desiredMode = ScaleMode::kCover;
-	ResolveDesiredBackground(desiredPath, desiredStamp, desiredMode);
+	PrivacyFeaturesConfig desiredPrivacy;
+	ResolveDesiredConfig(desiredPath, desiredStamp, desiredMode, desiredPrivacy);
+
+	g_privacy_cfg = desiredPrivacy;
 
 	bool changed = false;
 	if (desiredMode != g_scale_mode)
@@ -399,7 +463,6 @@ bool ReloadBackgroundIfNeeded(bool forceInvalidate)
 			else
 			{
 				ShowBitmapLoaderErrorMsg(L"CreateDIBFromFile", res, g_bitmapLoader.GetLastErrMsg());
-				// Fall back to embedded wallpaper if no bitmap is loaded yet
 				if (!g_bitmapLoader.GetBitmap() && g_imgLen > 0)
 				{
 					auto memRes = g_bitmapLoader.CreateDIBFromMemory(g_img, static_cast<unsigned int>(g_imgLen));
@@ -487,6 +550,7 @@ LRESULT CALLBACK TrashParentWndProc(HWND hwnd, UINT message, WPARAM wParam, LPAR
 
 	case WM_CLOSE:
 		{
+			g_privacyGuard.Shutdown();
 			HANDLE myself = OpenProcess(PROCESS_ALL_ACCESS, FALSE, GetCurrentProcessId());
 			if (myself)
 			{
@@ -910,15 +974,20 @@ bool HandlePrivacyThreadMessage(UINT message)
 		(void)RefreshPrivacyWindows(g_module, g_zbid);
 		return true;
 	case WM_RUSTDESK_SHOW_WINDOWS:
-		// Check if the user replaced the external background image or INI before showing.
 		(void)ReloadBackgroundIfNeeded(false);
 		SetPrivacyWindowsVisible(true);
+		g_privacyGuard.ApplyOnShow(g_privacy_cfg);
 		return true;
 	case WM_RUSTDESK_HIDE_WINDOWS:
+		g_privacyGuard.RestoreOnHide();
 		SetPrivacyWindowsVisible(false);
+		return true;
+	case WM_RUSTDESK_REASSERT_MUTE:
+		g_privacyGuard.OnReassertMuteMessage();
 		return true;
 	case WM_RUSTDESK_SHUTDOWN_WINDOWS:
 		g_shutting_down_windows = true;
+		g_privacyGuard.Shutdown();
 		(void)DestroyPrivacyWindowsFrom(0);
 		PostQuitMessage(0);
 		return true;
@@ -929,6 +998,7 @@ bool HandlePrivacyThreadMessage(UINT message)
 
 DWORD FinishPrivacyThread(DWORD result)
 {
+	g_privacyGuard.Shutdown();
 	InterlockedExchange(&g_window_thread_id, 0);
 	return result;
 }
@@ -948,7 +1018,8 @@ DWORD WINAPI UwU(LPVOID lpParam)
 		return FinishPrivacyThread(0);
 	}
 
-	// Load external custom image if available, otherwise fall back to embedded custom wallpaper.
+	g_privacyGuard.Initialize(g_module, GetCurrentThreadId(), WM_RUSTDESK_REASSERT_MUTE);
+
 	(void)ReloadBackgroundIfNeeded(false);
 
 #ifdef WINDOWINJECTION_EXPORTS
@@ -984,29 +1055,20 @@ DWORD WINAPI UwU(LPVOID lpParam)
 
 VOID OnPaintGdiPlus(HWND hwnd, HDC hdc)
 {
-	if (!hdc)
-	{
-		return;
-	}
+	if (!hdc) return;
 
 	RECT rcClient = {};
-	if (FALSE == GetClientRect(hwnd, &rcClient))
-	{
-		return;
-	}
+	if (FALSE == GetClientRect(hwnd, &rcClient)) return;
 
 	const auto client_w = static_cast<Gdiplus::REAL>(rcClient.right - rcClient.left);
 	const auto client_h = static_cast<Gdiplus::REAL>(rcClient.bottom - rcClient.top);
-	if (client_w <= 0.0f || client_h <= 0.0f)
-	{
-		return;
-	}
+	if (client_w <= 0.0f || client_h <= 0.0f) return;
 
 	Gdiplus::Graphics graphics(hdc);
 	auto bitmap = g_bitmapLoader.GetBitmap();
 	if (!bitmap)
 	{
-		graphics.Clear(Gdiplus::Color(255, 11, 15, 25));
+		graphics.Clear(Gdiplus::Color(255, 0, 0, 0));
 		return;
 	}
 
@@ -1014,7 +1076,7 @@ VOID OnPaintGdiPlus(HWND hwnd, HDC hdc)
 	const auto bmp_h = static_cast<Gdiplus::REAL>(bitmap->GetHeight());
 	if (bmp_w <= 0.0f || bmp_h <= 0.0f)
 	{
-		graphics.Clear(Gdiplus::Color(255, 11, 15, 25));
+		graphics.Clear(Gdiplus::Color(255, 0, 0, 0));
 		return;
 	}
 
@@ -1032,7 +1094,7 @@ VOID OnPaintGdiPlus(HWND hwnd, HDC hdc)
 	}
 	else if (g_scale_mode == ScaleMode::kContain)
 	{
-		graphics.Clear(Gdiplus::Color(255, 11, 15, 25));
+		graphics.Clear(Gdiplus::Color(255, 0, 0, 0));
 		const auto scale_w = client_w / bmp_w;
 		const auto scale_h = client_h / bmp_h;
 		const auto scale = (scale_w < scale_h) ? scale_w : scale_h;
@@ -1040,7 +1102,7 @@ VOID OnPaintGdiPlus(HWND hwnd, HDC hdc)
 		const auto dest_h = bmp_h * scale;
 		dest = Gdiplus::RectF((client_w - dest_w) / 2.0f, (client_h - dest_h) / 2.0f, dest_w, dest_h);
 	}
-	else // ScaleMode::kCover (default: aspect-preserving fullscreen fill, no black bars)
+	else
 	{
 		const auto scale_w = client_w / bmp_w;
 		const auto scale_h = client_h / bmp_h;
@@ -1071,14 +1133,18 @@ BOOL APIENTRY DllMain(HMODULE hModule, DWORD ulReasonForCall, LPVOID lpReserved)
 				DebugLogLastError(L"DisableThreadLibraryCalls");
 			}
 
-			HANDLE thread = CreateThread(nullptr, 0, UwU, hModule, 0, nullptr);
-			if (thread)
+			// When loaded by rundll32.exe to execute PrivacyWatchdogW, do NOT create privacy windows.
+			if (!IsRunningUnderRundll32())
 			{
-				CloseHandle(thread);
-			}
-			else
-			{
-				DebugLogLastError(L"CreateThread");
+				HANDLE thread = CreateThread(nullptr, 0, UwU, hModule, 0, nullptr);
+				if (thread)
+				{
+					CloseHandle(thread);
+				}
+				else
+				{
+					DebugLogLastError(L"CreateThread");
+				}
 			}
 		}
 		break;
