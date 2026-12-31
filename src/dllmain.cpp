@@ -368,8 +368,17 @@ namespace
 				{
 					outImagePath = customImg;
 					outStamp = st;
-					return;
 				}
+				else
+				{
+					wchar_t warnBuf[1280] = { 0 };
+					_snwprintf(warnBuf, (sizeof(warnBuf) / sizeof(warnBuf[0])) - 1,
+						L"WindowInjection: Configured image= path not found (%ls); falling back to built-in 2K black screen.\n",
+						customImg.c_str());
+					OutputDebugStringW(warnBuf);
+				}
+				// Explicit image= setting takes precedence: do not silently fall back to scanning privacy_bg.*
+				return;
 			}
 			break;
 		}

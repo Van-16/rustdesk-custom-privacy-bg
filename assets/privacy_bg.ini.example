@@ -15,9 +15,11 @@
 mode=cover
 
 ; 可选：指定任意绝对路径（或相对路径）的图片文件
-; 留空则自动按优先级查找 privacy_bg.png / .jpg / .jpeg / .bmp / .webp
+; - 留空：自动按优先级查找 privacy_bg.png / .jpg / .jpeg / .bmp / .webp
+; - 填写路径但文件不存在：直接回退至内置 2K 黑屏，不再静默扫描其他目录的 privacy_bg.*
 ; Optional: explicit path to any PNG/JPG/JPEG/BMP/WEBP image.
-; Leave empty to auto-detect privacy_bg.{png,jpg,jpeg,bmp,webp}.
+; - Leave empty: auto-detect privacy_bg.{png,jpg,jpeg,bmp,webp} in priority folders.
+; - Explicit path not found: falls back directly to the built-in 2K black screen.
 ; image=D:\Wallpapers\my_privacy_bg.png
 image=
 

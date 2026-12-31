@@ -14,6 +14,17 @@ static std::wstring ToWide(const char* s)
     return out;
 }
 
+static std::wstring MakeTempPath(const wchar_t* name)
+{
+    wchar_t tmpDir[MAX_PATH] = { 0 };
+    DWORD n = GetTempPathW(MAX_PATH, tmpDir);
+    if (n == 0 || n >= MAX_PATH)
+    {
+        return std::wstring(name);
+    }
+    return std::wstring(tmpDir) + name;
+}
+
 int main(int argc, char** argv)
 {
     const std::wstring extPath = (argc > 1)
@@ -52,8 +63,10 @@ int main(int argc, char** argv)
         return 4;
     }
     auto* bmp2 = loader.GetBitmap();
-    printf("PASS [External Image]: %ux%u\n", bmp2->GetWidth(), bmp2->GetHeight());
-    if (bmp2->GetWidth() < 1920 || bmp2->GetHeight() < 1080)
+    const UINT extW = bmp2->GetWidth();
+    const UINT extH = bmp2->GetHeight();
+    printf("PASS [External Image]: %ux%u\n", extW, extH);
+    if (extW < 1920 || extH < 1080)
     {
         printf("FAIL: Expected high-res (>=1920x1080) external image\n");
         return 5;
@@ -78,10 +91,76 @@ int main(int argc, char** argv)
 
     // Test 3: Verify decoded pixels are non-empty
     Gdiplus::Color cCenter;
-    bmp2->GetPixel(bmp2->GetWidth() / 2, bmp2->GetHeight() / 2, &cCenter);
+    bmp2->GetPixel(extW / 2, extH / 2, &cCenter);
     printf("PASS [Pixel Check]: center=(%u,%u,%u)\n",
         cCenter.GetR(), cCenter.GetG(), cCenter.GetB());
 
+    // Test 4: Corrupted file must NOT destroy an already-loaded valid bitmap
+    const std::wstring corruptPath = MakeTempPath(L"rustdesk_test_corrupt.png");
+    {
+        HANDLE hTmp = CreateFileW(corruptPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (hTmp == INVALID_HANDLE_VALUE)
+        {
+            printf("FAIL: Unable to create temp corrupt file\n");
+            return 7;
+        }
+        const char garbage[] = "not-a-valid-png-header-1234567890";
+        DWORD written = 0;
+        WriteFile(hTmp, garbage, sizeof(garbage) - 1, &written, nullptr);
+        CloseHandle(hTmp);
+    }
+
+    r = loader.CreateDIBFromFile(corruptPath);
+    if (r == EBitmapLoader::kOk)
+    {
+        DeleteFileW(corruptPath.c_str());
+        printf("FAIL: Corrupted image unexpectedly succeeded\n");
+        return 8;
+    }
+    auto* bmpAfterCorrupt = loader.GetBitmap();
+    if (!bmpAfterCorrupt || bmpAfterCorrupt->GetWidth() != extW || bmpAfterCorrupt->GetHeight() != extH)
+    {
+        DeleteFileW(corruptPath.c_str());
+        printf("FAIL: Previous valid bitmap was lost after corrupted image load failed\n");
+        return 9;
+    }
+    printf("PASS [Corrupt Overwrite Preserves Previous Bitmap]: %ux%u kept intact\n",
+        bmpAfterCorrupt->GetWidth(), bmpAfterCorrupt->GetHeight());
+
+    // Test 5: Fresh loader with missing / corrupted path cleanly falls back to embedded g_img
+    {
+        BitmapLoader fresh(false);
+        if (fresh.Initialize(false) != EBitmapLoader::kOk)
+        {
+            DeleteFileW(corruptPath.c_str());
+            printf("FAIL: Fresh BitmapLoader init failed\n");
+            return 10;
+        }
+        const std::wstring missingPath = MakeTempPath(L"rustdesk_definitely_missing_12345.png");
+        DeleteFileW(missingPath.c_str());
+        if (fresh.CreateDIBFromFile(missingPath) != EBitmapLoader::kErrReadFile || fresh.GetBitmap() != nullptr)
+        {
+            DeleteFileW(corruptPath.c_str());
+            printf("FAIL: Expected kErrReadFile and null bitmap for missing file\n");
+            return 11;
+        }
+        if (fresh.CreateDIBFromFile(corruptPath) == EBitmapLoader::kOk || fresh.GetBitmap() != nullptr)
+        {
+            DeleteFileW(corruptPath.c_str());
+            printf("FAIL: Expected decode error and null bitmap for corrupted file on fresh loader\n");
+            return 12;
+        }
+        if (fresh.CreateDIBFromMemory(g_img, static_cast<unsigned int>(g_imgLen)) != EBitmapLoader::kOk || !fresh.GetBitmap())
+        {
+            DeleteFileW(corruptPath.c_str());
+            printf("FAIL: Built-in fallback failed after external file failure\n");
+            return 13;
+        }
+        printf("PASS [Missing/Corrupt Fresh Fallback]: Built-in %ux%u loaded\n",
+            fresh.GetBitmap()->GetWidth(), fresh.GetBitmap()->GetHeight());
+    }
+
+    DeleteFileW(corruptPath.c_str());
     printf("ALL BITMAPLOADER TESTS PASSED!\n");
     return 0;
 }
