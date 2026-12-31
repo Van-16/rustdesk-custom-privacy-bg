@@ -202,11 +202,18 @@ g++ -std=c++17 -O2 -s -Wall -Wextra `
 python tests/verify_pe.py build/WindowInjection.dll
 ```
 
-**Verify CI Build Provenance *(optional)***: Releases publish GitHub Artifact Attestations (Sigstore) alongside `SHA256SUMS.txt`. You can cryptographically verify that a downloaded DLL or ZIP was built by this repository's GitHub Actions workflow via:
+<details>
+<summary><strong>Verify CI Build Provenance <em>(optional)</em></strong></summary>
+
+Releases publish GitHub Artifact Attestations (Sigstore) alongside `SHA256SUMS.txt`. You can cryptographically verify that a downloaded DLL or ZIP was built by this repository's GitHub Actions workflow via:
+
 ```powershell
 gh attestation verify WindowInjection.dll --owner Van-16
 ```
+
 *(Note: Build attestations prove source provenance and integrity only; they are not Windows Authenticode code signatures and will **not** suppress Windows SmartScreen or antivirus prompts.)*
+
+</details>
 
 ---
 
@@ -407,11 +414,18 @@ g++ -std=c++17 -O2 -s -Wall -Wextra `
 python tests/verify_pe.py build/WindowInjection.dll
 ```
 
-**校验 CI 构建来源证明 *（可选）***：正式版除 `SHA256SUMS.txt` 外还将同步生成 GitHub Artifact Attestations（Sigstore 来源证明），可通过以下命令密码学验证下载的 DLL 或压缩包确由本仓库 GitHub Actions 构建：
+<details>
+<summary><strong>校验 CI 构建来源证明<em>（可选）</em></strong></summary>
+
+正式版除 `SHA256SUMS.txt` 外还将同步生成 GitHub Artifact Attestations（Sigstore 来源证明），可通过以下命令密码学验证下载的 DLL 或压缩包确由本仓库 GitHub Actions 构建：
+
 ```powershell
 gh attestation verify WindowInjection.dll --owner Van-16
 ```
+
 *（注：构建来源证明仅用于验证构建来源与文件完整性，**不等于** Windows Authenticode 代码签名，因此**不会**消除 SmartScreen 或杀软提示。）*
+
+</details>
 
 ---
 
