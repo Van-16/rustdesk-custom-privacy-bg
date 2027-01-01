@@ -53,7 +53,7 @@ When Privacy Mode (Mode 1: `privacy_mode_impl_exclude_from_capture` / `win_topmo
 1. Download `rustdesk-custom-privacy-bg-v*-win-x64.zip` from [Releases](https://github.com/Van-16/rustdesk-custom-privacy-bg/releases/latest) and extract it.
 2. Double-click **`Install-CustomPrivacyBG.bat`** and click **Yes** on the Windows UAC prompt.
    - The script automatically detects your RustDesk service install directory (default `C:\Program Files\RustDesk\`), backs up the official DLL, deploys the custom `WindowInjection.dll`, and initializes the default 2K black screen (`privacy_bg.png`) and config file in `%APPDATA%\RustDesk\config\`.
-3. Enable RustDesk Privacy Mode — enjoy your custom 2K black screen, invisible host mouse cursor, and silent host speakers!
+3. Enable RustDesk Privacy Mode (**Mode 1** / `win_topmost_window` — Mode 2 does not use `WindowInjection.dll`) — enjoy your custom 2K black screen, invisible host mouse cursor, and silent host speakers!
 
 ---
 
@@ -147,13 +147,13 @@ Even without any external image file on disk, the DLL embeds this crisp lossless
 
 - **After RustDesk auto-updates**: An official RustDesk update may overwrite `WindowInjection.dll` back to the default purple screen. Simply double-click **`Install-CustomPrivacyBG.bat`** again to restore it instantly — your existing custom wallpaper and `privacy_bg.ini` will **not** be overwritten.
 - **Roll back to official DLL (keeps config & backups)**: Double-click **`Restore-OfficialBG.bat`** to restore the backed-up official `WindowInjection.dll` while keeping your custom wallpaper, `privacy_bg.ini`, and backup folder. Before overwriting, the script performs a **strict positive-match check** (skips any validly signed official DLL and only restores when the target hash matches the deployed custom DLL baseline, unless `-ForceRollback` is passed), so a newer official DLL from a RustDesk auto-update or unsigned Nightly build will **never** be downgraded by an older backup. *(If the `WindowInjection.custom.dll` baseline was manually deleted, pass `-ForceRollback` or reinstall official RustDesk over the existing installation to restore it.)* It also preserves and validates the invoking standard user's `%APPDATA%` / `%LOCALAPPDATA%` across cross-account UAC elevation.
-- **Complete uninstall & cleanup**: Run one of the following in PowerShell (triggers UAC automatically; safe to run repeatedly or after RustDesk has been uninstalled):
+- **Complete uninstall & cleanup**: Run one of the following in PowerShell inside the extracted release folder *(if running from a cloned Git repo, use `scripts\Deploy-PrivacyDLL.ps1` instead; triggers UAC automatically and is safe to run repeatedly or after RustDesk has been uninstalled)*:
   ```powershell
   # Restore official DLL + remove backup folder & guard state file (preserves your wallpaper & privacy_bg.ini)
-  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Deploy-PrivacyDLL.ps1 -Uninstall
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\Deploy-PrivacyDLL.ps1 -Uninstall
 
   # Also delete privacy_bg.{png,jpg,jpeg,bmp,webp} and privacy_bg.ini in %APPDATA%\RustDesk\config\
-  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Deploy-PrivacyDLL.ps1 -Uninstall -PurgeConfig
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\Deploy-PrivacyDLL.ps1 -Uninstall -PurgeConfig
   ```
   | Path | `-Rollback` | `-Uninstall` | `-Uninstall -PurgeConfig` |
   | :--- | :---: | :---: | :---: |
@@ -169,9 +169,9 @@ Even without any external image file on disk, the DLL embeds this crisp lossless
   # Optional: remove custom wallpaper & config
   # Remove-Item "$env:APPDATA\RustDesk\config\privacy_bg.*", "$env:APPDATA\RustDesk\config\privacy_bg.ini" -ErrorAction SilentlyContinue
   ```
-- **Manual emergency restore (no admin required)**: If you ever need to force-restore cursor visibility and audio mute state manually, run:
+- **Manual emergency restore (no admin required)**: If you ever need to force-restore cursor visibility and audio mute state manually, run in the extracted release folder *(or `scripts\Deploy-PrivacyDLL.ps1` in a cloned repo)*:
   ```powershell
-  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Deploy-PrivacyDLL.ps1 -EmergencyRestore
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\Deploy-PrivacyDLL.ps1 -EmergencyRestore
   ```
   or directly via `rundll32`:
   ```cmd
@@ -265,7 +265,7 @@ RustDesk 官方标准版在 Windows 上开启隐私模式（模式 1：`privacy_
 1. 前往 [Releases](https://github.com/Van-16/rustdesk-custom-privacy-bg/releases/latest) 下载 `rustdesk-custom-privacy-bg-v*-win-x64.zip` 并解压。
 2. 双击运行 **`Install-CustomPrivacyBG.bat`**，在弹出的 Windows UAC 管理员确认框中点击 **是**。
    - 脚本会自动定位 RustDesk 服务安装目录（默认 `C:\Program Files\RustDesk\`），自动备份官方原版 DLL，部署定制版 `WindowInjection.dll`，并在 `%APPDATA%\RustDesk\config\` 初始化默认 2K 黑屏保护图（`privacy_bg.png`）和配置文件。
-3. 开启 RustDesk 隐私模式，即可体验清爽 2K 黑屏保护、被控端隐形光标与被控端单独静音！
+3. 在控制端开启 RustDesk **隐私模式（模式 1 / `win_topmost_window`）**（本 DLL 仅作用于基于置顶窗口的模式 1，模式 2 不会加载 `WindowInjection.dll`），即可体验清爽 2K 黑屏保护、被控端隐形光标与被控端单独静音！
 
 ---
 
@@ -359,13 +359,13 @@ lock_mute=1
 
 - **RustDesk 自动更新后**：官方更新可能会把 `WindowInjection.dll` 覆盖回原版紫色背景。只需再次双击 **`Install-CustomPrivacyBG.bat`** 即可秒恢复，**不会覆盖**你已配置的壁纸和 `privacy_bg.ini`。
 - **还原官方原版（保留配置与备份目录）**：双击 **`Restore-OfficialBG.bat`** 还原官方 `WindowInjection.dll`。还原前脚本执行**严格正向校验**（遇到有效签名的官方正版 DLL 自动跳过，且仅在目标哈希与已部署定制版基准一致时才还原，除非显式传入 `-ForceRollback`），既防止 RustDesk 自动更新后的新版官方 DLL 被旧备份误降级，也避免误覆未签名 Nightly/自编译版本*（若因手动删除 `WindowInjection.custom.dll` 导致基准丢失，可使用 `Deploy-PrivacyDLL.ps1 -Rollback -ForceRollback` 或直接覆盖安装官方 RustDesk 恢复）*；同时跨账号 UAC 提权时会自动透传并校验原登录用户的 `%APPDATA%` / `%LOCALAPPDATA%` 目录。
-- **彻底卸载与清理残留**：如需移除所有备份 DLL 与残留文件，可在 PowerShell 中运行（自动触发 UAC，支持重复执行及卸载 RustDesk 后清理）：
+- **彻底卸载与清理残留**：如需移除所有备份 DLL 与残留文件，在**解压后的发布包根目录**打开 PowerShell 运行以下命令*（若在克隆的源码仓库根目录运行，请将路径改为 `scripts\Deploy-PrivacyDLL.ps1`；命令会自动触发 UAC，支持重复执行及卸载 RustDesk 后清理）*：
   ```powershell
   # 还原官方 DLL + 删除备份目录与看门狗状态文件（保留你的壁纸与 privacy_bg.ini）
-  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Deploy-PrivacyDLL.ps1 -Uninstall
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\Deploy-PrivacyDLL.ps1 -Uninstall
 
   # 同时删除 %APPDATA%\RustDesk\config\ 下的 privacy_bg.* 与 privacy_bg.ini（不影响同目录其他 RustDesk 配置）
-  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Deploy-PrivacyDLL.ps1 -Uninstall -PurgeConfig
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\Deploy-PrivacyDLL.ps1 -Uninstall -PurgeConfig
   ```
   | 路径 | `-Rollback` | `-Uninstall` | `-Uninstall -PurgeConfig` |
   | :--- | :---: | :---: | :---: |
@@ -381,9 +381,9 @@ lock_mute=1
   # 可选：若不再需要自定义背景与配置
   # Remove-Item "$env:APPDATA\RustDesk\config\privacy_bg.*", "$env:APPDATA\RustDesk\config\privacy_bg.ini" -ErrorAction SilentlyContinue
   ```
-- **手动应急恢复（无需管理员权限）**：若极端情况下需要手动强制恢复鼠标指针和声音状态，可执行：
+- **手动应急恢复（无需管理员权限）**：若极端情况下需要手动强制恢复鼠标指针和声音状态，在解压后的发布包根目录执行*（源码仓库中为 `scripts\Deploy-PrivacyDLL.ps1`）*：
   ```powershell
-  powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Deploy-PrivacyDLL.ps1 -EmergencyRestore
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\Deploy-PrivacyDLL.ps1 -EmergencyRestore
   ```
   或直接运行：
   ```cmd
